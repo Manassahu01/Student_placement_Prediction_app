@@ -1,0 +1,9 @@
+# Model evaluation and limitations
+
+Run `python train_model.py` to reproduce the evaluation and regenerate the model artifacts. The training script removes exact duplicate records, uses a stratified 80/20 holdout split (random seed 42), and performs randomized five-fold cross-validation on the training set only. Median imputation is fitted inside each cross-validation fold. It prints the selected parameters, train and test accuracy, majority-class baseline, confusion matrix and classification report.
+
+On the included dataset, a local run with scikit-learn 1.8.0 found 9,950 distinct records, 7,960 training and 1,990 test records. The selected tree had 80.75% holdout accuracy versus a 51.21% majority-class baseline. The confusion matrix (actual rows, predicted columns, class order Not Placed / Placed) was [[818, 201], [182, 789]]. The Placed class had approximately 0.80 precision, 0.81 recall and 0.80 F1. Results may vary by dependency version. These are observations on this split, not a guarantee of future performance.
+
+The dataset's provenance and representativeness have not been independently established. A random split cannot rule out all leakage or demonstrate generalization to future cohorts, colleges or populations. Gender and academic inputs may introduce bias; subgroup fairness, temporal validation, calibration and external validation remain unverified. A tree's reported probability can be extreme and is not necessarily calibrated. This educational demo must not be used to make actual hiring or admission decisions. Check whether each feature is available at prediction time.
+
+The deployed model artifacts are separate from this training script. Updating the script does not automatically retrain or replace the existing deployment model; regenerate artifacts and validate them before deploying a new model.
