@@ -7,6 +7,9 @@ import joblib
 import pandas as pd
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from sklearn.model_selection import RandomizedSearchCV, train_test_split
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.dummy import DummyClassifier
 from sklearn.tree import DecisionTreeClassifier
 
 
@@ -89,16 +92,12 @@ def main() -> None:
         X, y, test_size=0.2, random_state=42, stratify=y
     )
 
-    medians = X_train.median()
-    X_train = X_train.fillna(medians)
-    X_test = X_test.fillna(medians)
-
     search = RandomizedSearchCV(
-        estimator=DecisionTreeClassifier(random_state=42),
+        estimator=Pipeline([("imputer", SimpleImputer(strategy="median")), ("tree", DecisionTreeClassifier(random_state=42))]),
         param_distributions={
-            "max_depth": [3, 5, 7, 10],
-            "min_samples_leaf": [1, 2, 5, 10],
-            "criterion": ["gini", "entropy"],
+            "tree__max_depth": [3, 5, 7, 10],
+            "tree__min_samples_leaf": [1, 2, 5, 10],
+            "tree__criterion": ["gini", "entropy"],
         },
         n_iter=10,
         cv=5,
@@ -107,17 +106,23 @@ def main() -> None:
         n_jobs=-1,
     )
     search.fit(X_train, y_train)
-    model = cast(DecisionTreeClassifier, search.best_estimator_)
+    pipeline = search.best_estimator_
+    model = pipeline.named_steps["tree"]
+    imputer = pipeline.named_steps["imputer"]
+    baseline = DummyClassifier(strategy="most_frequent").fit(X_train, y_train)
+    print(f"Rows: {len(X)}; train: {len(X_train)}; test: {len(X_test)}")
+    print(f"Majority-class test accuracy: {baseline.score(X_test, y_test):.4f}")
 
-    y_pred = model.predict(X_test)
+    y_pred = pipeline.predict(X_test)
     print(f"Best parameters: {search.best_params_}")
-    print(f"Train accuracy: {accuracy_score(y_train, model.predict(X_train)):.4f}")
+    print(f"Train accuracy: {accuracy_score(y_train, pipeline.predict(X_train)):.4f}")
     print(f"Test accuracy:  {accuracy_score(y_test, y_pred):.4f}")
     print("Confusion matrix:")
     print(confusion_matrix(y_test, y_pred))
     print("Classification report:")
     print(classification_report(y_test, y_pred, zero_division=0))
 
+    # The API validates complete inputs, so the fitted tree remains compatible.
     joblib.dump(model, MODEL_PATH)
     joblib.dump(FEATURE_COLUMNS, COLUMNS_PATH)
     print(f"Saved model: {MODEL_PATH.name}")
@@ -126,3 +131,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
